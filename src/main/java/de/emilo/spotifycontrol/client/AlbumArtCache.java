@@ -158,6 +158,10 @@ public class AlbumArtCache {
     }
 
     private byte[] download(String url) throws Exception {
+        if (url.startsWith("file:")) {
+            // Local mode: the cover Windows handed over, saved on this PC.
+            return java.nio.file.Files.readAllBytes(java.nio.file.Path.of(URI.create(url)));
+        }
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", "SpotifyControl/1.0 (Minecraft Fabric mod)")

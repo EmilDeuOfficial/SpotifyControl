@@ -53,19 +53,19 @@ public class OverlayScreen extends Screen implements ScreenHost {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         Platform.setClickContext(event.modifiers(), doubleClick);
-        return overlay.onMouseClick(event.x(), event.y(), event.button())
+        return overlay.onMouseClick(event.x(), event.y(), Buttons.fromGame(event.button()))
                 || super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        overlay.onMouseRelease(event.button());
+        overlay.onMouseRelease(Buttons.fromGame(event.button()));
         return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return overlay.onMouseDrag(event.x(), event.y(), event.button())
+        return overlay.onMouseDrag(event.x(), event.y(), Buttons.fromGame(event.button()))
                 || super.mouseDragged(event, dragX, dragY);
     }
 

@@ -175,8 +175,9 @@ public final class ClientState {
         }
         lastHostReportMillis = now;
         lastReportedUri = state.track().uri();
+        // A song found through local mode has no address the other members could play.
         ClientPlayNetworking.send(new NowPlayingPayload(
-                state.track().uri(),
+                session.localMode() ? "" : state.track().uri(),
                 state.track().title(),
                 state.track().artist(),
                 state.track().artworkUrl(),

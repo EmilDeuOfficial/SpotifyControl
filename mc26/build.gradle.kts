@@ -155,7 +155,7 @@ val bundleModJson = tasks.register("bundleModJson") {
   "name": "SpotifyControl for 26.x",
   "description": "Carries SpotifyControl for every Minecraft 26.x release. The loader picks the matching one.",
   "authors": ["EmilDeuOfficial"],
-  "license": "MIT",
+  "license": "LicenseRef-MIT-Commons-Clause",
   "environment": "*",
   "jars": [
 $nested
@@ -173,6 +173,7 @@ $nested
 tasks.register<Jar>("universalJar") {
     val files = variantLabels.map { variantDir.file("SpotifyControl-$it.jar").asFile }
     from(bundleModJson)
+    from("../LICENSE")
     from(files) { into("META-INF/jars") }
     archiveFileName.set("SpotifyControl_${modVersion}_26.x.jar")
     destinationDirectory.set(layout.projectDirectory.dir("../versions/v$modVersion"))

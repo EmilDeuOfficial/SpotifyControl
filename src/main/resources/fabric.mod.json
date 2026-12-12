@@ -10,7 +10,7 @@
     "sources": "https://github.com/EmilDeuOfficial/SpotifyControl",
     "issues": "https://github.com/EmilDeuOfficial/SpotifyControl/issues"
   },
-  "license": "MIT",
+  "license": "LicenseRef-MIT-Commons-Clause",
   "icon": "assets/spotifycontrol/icon.png",
   "environment": "*",
   "entrypoints": {

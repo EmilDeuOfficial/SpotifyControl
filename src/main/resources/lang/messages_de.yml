@@ -2,6 +2,12 @@
 # Farbcodes verwenden '&' und werden beim Laden in das Minecraft-Formatierungszeichen umgewandelt.
 # Platzhalter in {geschweiften Klammern} werden vom Mod ersetzt und muessen erhalten bleiben.
 
+gui.local_mode_button: "Free-Konto: lokaler Modus"
+gui.local_mode_title: "Lokaler Modus"
+gui.local_mode_hint: "Steuert die Spotify-App auf diesem PC, ohne Login"
+gui.local_mode_waiting: "Öffne Spotify auf diesem PC und spiele etwas ab"
+gui.local_mode_open: "Spotify öffnen"
+gui.local_mode_leave: "Lokalen Modus verlassen"
 prefix: "&a[SpotifyControl]&r "
 
 mod.enabled: "&aSpotifyControl ist jetzt aktiviert."

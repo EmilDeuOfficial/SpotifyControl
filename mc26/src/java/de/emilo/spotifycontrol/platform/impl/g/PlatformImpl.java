@@ -159,7 +159,7 @@ public final class PlatformImpl implements PlatformApi {
     @Override
     public boolean click(GuiEventListener widget, double mouseX, double mouseY, int button) {
         return widget.mouseClicked(new MouseButtonEvent(mouseX, mouseY,
-                new MouseButtonInfo(button, Platform.clickModifiers())), Platform.clickDouble());
+                new MouseButtonInfo(Buttons.toGame(button), Platform.clickModifiers())), Platform.clickDouble());
     }
 
     @Override

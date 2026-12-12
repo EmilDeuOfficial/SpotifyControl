@@ -154,7 +154,7 @@ public class PlayerBar {
 
         ClientConfig config = ConfigManager.client();
         heartY = y + HEIGHT / 2;
-        if (config.showLikeButton) {
+        if (config.showLikeButton && !session.localMode()) {
             heartX = infoX + infoWidth + 12;
             boolean heartHovered = Theme.hovered(mouseX, mouseY, heartX - 8, heartY - 8, 16, 16);
             boolean liked = session.isLiked(track.id());
@@ -254,7 +254,7 @@ public class PlayerBar {
         int rightEdge = x + width - 12;
         volumeY = y + HEIGHT / 2;
         int cursor;
-        if (config.showVolumeSlider) {
+        if (config.showVolumeSlider && !ClientState.session().localMode()) {
             volumeWidth = 60;
             volumeX = rightEdge - volumeWidth;
             int volumePercent = displayVolume(state);
@@ -280,7 +280,7 @@ public class PlayerBar {
             cursor = rightEdge + 4;
         }
         // Even 22 pixel steps, so the row keeps its rhythm whichever parts are switched on.
-        if (config.showDeviceButton) {
+        if (config.showDeviceButton && !ClientState.session().localMode()) {
             deviceX = cursor - 22;
             iconButton("bar.devices", within(mouseX, mouseY, deviceX, volumeY, 12),
                     Theme.TEXT_MUTED, Theme.TEXT, 12,
@@ -289,7 +289,7 @@ public class PlayerBar {
         } else {
             deviceX = HIDDEN;
         }
-        if (config.showQueueButton) {
+        if (config.showQueueButton && !ClientState.session().localMode()) {
             queueX = cursor - 22;
             iconButton("bar.queue", within(mouseX, mouseY, queueX, volumeY, 12),
                     Theme.TEXT_MUTED, Theme.TEXT, 12,
@@ -422,7 +422,7 @@ public class PlayerBar {
         if (ConfigManager.client().showShuffleRepeat && within(mx, my, centerX - 58, controlsY, 12)) {
             Anim.click("bar.shuffle");
             boolean next = !state.shuffle();
-            session.runThenPoll(() -> session.api().shuffle(next));
+            session.setShuffle(next);
             return true;
         }
         if (ConfigManager.client().showShuffleRepeat && within(mx, my, centerX + 58, controlsY, 12)) {
@@ -432,7 +432,7 @@ public class PlayerBar {
                 case "context" -> "track";
                 default -> "off";
             };
-            session.runThenPoll(() -> session.api().repeat(next));
+            session.setRepeat(next);
             return true;
         }
         if (within(mx, my, deviceX, volumeY, 12)) {
@@ -519,7 +519,7 @@ public class PlayerBar {
         }
         pendingProgressUntil = System.currentTimeMillis() + PENDING_HOLD_MILLIS;
         long target = (long) (duration * pendingProgress);
-        session.runThenPoll(() -> session.api().seek(target));
+        session.seek(target);
     }
 
     private void commitVolume() {

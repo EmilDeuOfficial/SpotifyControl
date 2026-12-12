@@ -2,14 +2,13 @@
   <img src="img/title_transparent.png" alt="SpotifyControl">
 </p>
 
-> ## Spotify Premium is needed
+> ## Without Spotify Premium only a limited version works
 >
-> **Without Spotify Premium most features do not work.** Spotify only lets Premium accounts create the app
-> the mod logs in with, and play, pause, skip, seek, volume, shuffle, repeat, starting songs and moving
-> playback between devices need Premium on the logged in account. Without it you can only browse your
-> library, search and see what is playing. A friend without Premium can use your app if you add their
-> account under User Management on the Spotify developer dashboard, and can still listen to a listening
-> party in broadcast mode. Details in the setup section.
+> **The full mod needs Spotify Premium.** Spotify only lets Premium accounts create the app the mod logs in
+> with, and its Web API only lets Premium accounts control playback. Without Premium, use **local mode**: the
+> mod then steers the Spotify app on your PC through the media controls of Windows. It shows the current song
+> with its cover and lyrics and can play, pause and skip, but there is no search, no playlists, no liked
+> songs and no queue. Windows only.
 
 A Fabric mod that puts a Spotify client into Minecraft. Press Ctrl + M to open a full overlay in the
 Spotify colour theme, log in with your own Spotify account, browse your library, search, manage
@@ -37,6 +36,10 @@ at all once Lyrics in the world is switched off in the settings.
 </p>
 
 <p align="center"><sub>Live lyrics: every word of the song appears in the world the moment it is sung</sub></p>
+
+<p align="center">
+  <a href="https://ko-fi.com/emildeu"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Support me on Ko-fi" height="60"></a>
+</p>
 
 ## Features
 
@@ -106,6 +109,28 @@ one. You do not have to manage that yourself: when you press play and nothing is
 starts the Spotify desktop app minimized in the background, waits for it to show up as a device and
 moves playback there. Any other device (web player, phone, speaker) works too and can be picked from
 the device menu in the player bar.
+
+## Without Premium: local mode
+
+Local mode needs no login, no client ID and no Premium. Open the Spotify desktop app, play something, press
+Ctrl + M in the game and click **Free account: local mode** under the Connect button. The mod then talks to
+the app through the media controls of Windows, the same ones the media keys of a keyboard use.
+
+| In local mode | |
+|---|---|
+| Title, artist, cover and progress in the overlay and the HUD | yes |
+| Lyrics in the world | yes |
+| Play, pause, next, previous, seek, shuffle, repeat | yes, as far as your Spotify account allows it |
+| Volume, like, queue, devices, search, library, playlists | no, these only exist in the Web API |
+| Listening parties | broadcast mode only, sync mode needs the Web API |
+
+It works on Windows only, and the Spotify app has to run on the same PC. Free accounts keep the limits
+Spotify itself puts on them, such as ads and limited skipping. Leave it with the button on the same page or
+with "Local mode (no Premium)" in the settings; an earlier login is kept.
+
+To reach the media controls the mod starts a small PowerShell script that ships inside the jar, and saves the
+covers it gets to your temporary folder. Nothing about your account is read and nothing is sent anywhere
+beyond the lyrics lookup described above.
 
 ## Listening parties
 
@@ -244,6 +269,7 @@ Client side, `config/spotifycontrol/client.json`:
   "lyricsTrackOffsets": {},
   "lyricsTextSize": 75,
   "showLyricsButton": true,
+  "localMode": false,
   "lyricsKept": 40,
   "lyricsKeepMode": "LINE",
   "lyricsSeconds": 5
@@ -296,6 +322,7 @@ Client side, `config/spotifycontrol/client.json`:
 | `lyricsOffsetMillis` | Moves all lyrics earlier (positive) or later (negative), in milliseconds |
 | `lyricsTrackOffsets` | Song to milliseconds, set with Ctrl + Left and Ctrl + Right while the song plays. Added to `lyricsOffsetMillis` |
 | `showLyricsButton` | Show the lyrics button next to the queue button |
+| `localMode` | Steer the Spotify app on this PC through the Windows media controls, for accounts without Premium |
 | `lyricsKeepMode` | When words fade out: LINE when their line ends, COUNT beyond `lyricsKept` words, SECONDS after `lyricsSeconds` |
 | `lyricsKept` / `lyricsSeconds` | Word count and lifetime used by the modes above |
 
@@ -353,7 +380,7 @@ Alias: `/sc`, full command: `/spotifycontrol`
 
 ## Supported versions
 
-One jar covers 1.21 through 1.21.11. Minecraft broke the client API six times during that line, so
+Two jars cover 1.21 through 1.21.11 and 26.1 through 26.4. Minecraft broke the client API six times during that line, so
 the mod carries one implementation per generation and picks the right one when it starts.
 
 | Minecraft | Implementation | What changed in that generation |
@@ -364,11 +391,15 @@ the mod carries one implementation per generation and picks the right one when i
 | 1.21.6 to 1.21.8 | `platform.impl.d` | Render pipelines, `Matrix3x2fStack` replaces `PoseStack` |
 | 1.21.9, 1.21.10 | `platform.impl.e` | Input events became records, key bindings need a `KeyMapping.Category` |
 | 1.21.11 | `platform.impl.f` | `ResourceLocation` renamed to `Identifier`, `Util` moved, permission sets |
+| 26.1, 26.1.1, 26.1.2 | `platform.impl.g` | Unobfuscated, Java 25, `GuiGraphics` became `GuiGraphicsExtractor` |
+| 26.2 | `platform.impl.g` | The open screen moved into `Gui`, entity types moved to `EntityTypes` |
+| 26.3 | `platform.impl.g` | SDL instead of GLFW: new key and mouse button numbers |
+| 26.4 | `platform.impl.g` | Textures and screen drawing reworked |
 
 Each implementation is two classes. Everything else, roughly 60 classes, is shared and compiles to
-byte-identical code on every generation. The 1.21 line is one file, `SpotifyControl_1.2_1.21.x_BETA.jar`.
+byte-identical code on every generation. The 1.21 line is one file, `SpotifyControl_1.3_1.21.x_BETA.jar`.
 
-The 26.x releases have a jar of their own, `SpotifyControl_1.2_26.x_BETA.jar`, because from 26.1 on
+The 26.x releases have a jar of their own, `SpotifyControl_1.3_26.x_BETA.jar`, because from 26.1 on
 Minecraft ships unobfuscated and needs Java 25. It carries one variant each for 26.1.x, 26.2, 26.3 and
 26.4 inside it, and Fabric Loader picks the one that fits the game.
 
@@ -382,7 +413,7 @@ Minecraft ships unobfuscated and needs Java 25. It carries one variant each for 
 | Java | 21+ for 1.21.x, 25+ for 26.x |
 | Simple Voice Chat | 2.5+, optional, only for BROADCAST mode |
 | Mod Menu | Optional, adds a Configure button |
-| Spotify | Premium to create the app and to control playback |
+| Spotify | Premium for the full mod. Without it only local mode, on Windows |
 
 Forge, NeoForge and Quilt are not supported.
 
@@ -390,8 +421,8 @@ Forge, NeoForge and Quilt are not supported.
 
 1. Install Fabric Loader 0.16 or newer.
 2. Drop Fabric API into `mods/`.
-3. Drop one jar into `mods/`: `SpotifyControl_1.2_1.21.x_BETA.jar` for Minecraft 1.21 to 1.21.11, or
-   `SpotifyControl_1.2_26.x_BETA.jar` for Minecraft 26.1 to 26.4.
+3. Drop one jar into `mods/`: `SpotifyControl_1.3_1.21.x_BETA.jar` for Minecraft 1.21 to 1.21.11, or
+   `SpotifyControl_1.3_26.x_BETA.jar` for Minecraft 26.1 to 26.4.
 4. For listening parties, install the mod on the server as well. For BROADCAST mode, install Simple
    Voice Chat on both sides.
 5. Start the game once, then follow the Setup section.
@@ -444,7 +475,7 @@ normally without it.
 ```
 
 This compiles the mod once per API generation (1.21.1, 1.21.4, 1.21.5, 1.21.8, 1.21.10 and 1.21.11)
-into `build/generations/` and merges the six results into `versions/v1.2/SpotifyControl_1.2_1.21.x.jar`:
+into `build/generations/` and merges the six results into `versions/v1.3/SpotifyControl_1.3_1.21.x.jar`:
 the shared classes come from the first build, the `platform.impl.*` package from each. The two steps
 by hand are `./gradlew build stageGenerationJar -Pmc=<version>` per generation and `./gradlew
 universalJar` for the merge. A plain `./gradlew build -Pmc=1.21.8` still produces a development jar
@@ -458,7 +489,7 @@ The 26.x jar is a build of its own in `mc26/`, with its own Gradle wrapper and J
 
 It compiles the sources in `src/` once per 26.x release line, rewriting the names Minecraft changed on
 the way, adds the platform implementation in `mc26/src`, and packs the four results into
-`versions/v1.2/SpotifyControl_1.2_26.x.jar`.
+`versions/v1.3/SpotifyControl_1.3_26.x.jar`.
 
 `versions.properties` is the build matrix: one line per Minecraft version, carrying the Fabric API
 version and the platform source set. Adding a new Minecraft version means adding a line there, a new
@@ -478,4 +509,8 @@ folder of the jar.
 
 ## License
 
-MIT. Spotify is a trademark of Spotify AB, which is not affiliated with this project.
+[MIT with the Commons Clause](https://github.com/EmilDeuOfficial/SpotifyControl/blob/main/LICENSE): you may
+use, change and share the mod for free, but you may not sell it, neither as it is nor changed. Releases up to
+1.2 were published under plain MIT. Bundled fonts keep their own licenses.
+
+Spotify is a trademark of Spotify AB, which is not affiliated with this project.

@@ -2,6 +2,12 @@
 # Color codes use '&' and are converted to the Minecraft formatting character at load time.
 # Placeholders in {curly braces} are replaced by the mod and must be kept.
 
+gui.local_mode_button: "Free account: local mode"
+gui.local_mode_title: "Local mode"
+gui.local_mode_hint: "Controls the Spotify app on this PC, no login needed"
+gui.local_mode_waiting: "Open Spotify on this PC and play something"
+gui.local_mode_open: "Open Spotify"
+gui.local_mode_leave: "Leave local mode"
 prefix: "&a[SpotifyControl]&r "
 
 mod.enabled: "&aSpotifyControl is now enabled."

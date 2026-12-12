@@ -99,6 +99,12 @@ public class ClientConfig {
      */
     public boolean worldLyrics = true;
 
+    /**
+     * Control the Spotify app on this PC through the media controls of Windows instead of the Web API,
+     * for accounts without Premium.
+     */
+    public boolean localMode = false;
+
     /** How many words share one block. */
     public int lyricsWordsPerPiece = 1;
 

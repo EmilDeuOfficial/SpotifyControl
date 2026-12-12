@@ -130,6 +130,8 @@ tasks.register<Jar>("universalJar") {
     duplicatesStrategy = DuplicatesStrategy.FAIL
 
     from(universalModJson)
+    // The license travels with the jar it covers.
+    from("LICENSE")
 
     val baseJar = stagingDir.get().file("SpotifyControl-${generationRepresentatives["a"]}.jar").asFile
     from(zipTree(baseJar)) {

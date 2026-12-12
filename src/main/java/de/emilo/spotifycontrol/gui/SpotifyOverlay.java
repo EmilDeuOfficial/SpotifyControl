@@ -13,6 +13,7 @@ import de.emilo.spotifycontrol.gui.widget.ScrollArea;
 import de.emilo.spotifycontrol.gui.widget.SettingsPanel;
 import de.emilo.spotifycontrol.gui.widget.Sidebar;
 import de.emilo.spotifycontrol.gui.widget.TrackListView;
+import de.emilo.spotifycontrol.spotify.SpotifyLauncher;
 import de.emilo.spotifycontrol.spotify.SpotifySession;
 import de.emilo.spotifycontrol.spotify.model.Device;
 import de.emilo.spotifycontrol.spotify.model.MediaItem;
@@ -199,7 +200,7 @@ public class SpotifyOverlay {
         if (view == View.SEARCH && searchBox != null) {
             searchBox.setFocused(true);
         }
-        if (openLikedOnInit && ClientState.session().connected()) {
+        if (openLikedOnInit && ClientState.session().connected() && !ClientState.session().localMode()) {
             openLiked();
         }
     }
@@ -508,6 +509,10 @@ public class SpotifyOverlay {
         int innerX = contentX + 14;
         int innerWidth = contentWidth - 28;
 
+        if (showsLocalPage()) {
+            renderLocalPage(graphics, font, innerWidth, mouseX, mouseY);
+            return;
+        }
         if (showsConnectPrompt() && view != View.SETTINGS && view != View.PARTY) {
             renderConnectPrompt(graphics, font, innerX, innerWidth, mouseX, mouseY);
             return;
@@ -613,8 +618,97 @@ public class SpotifyOverlay {
       * lasts every list and button would sit there quietly doing nothing.
       */
     private boolean showsConnectPrompt() {
+        if (ClientState.session().localMode()) {
+            return false;
+        }
         return !ClientState.session().connected()
                 || ClientState.session().rateLimitedForMillis() > 60_000L;
+    }
+
+    private static final int LOCAL_BUTTON_WIDTH = 180;
+
+    private int localButtonX() {
+        return contentX + (contentWidth - LOCAL_BUTTON_WIDTH) / 2;
+    }
+
+    /** The settings link of the connect notice sits below the local mode button where there is one. */
+    private static int settingsLinkTop(int centerY) {
+        return centerY + (SpotifySession.localModeSupported() ? 80 : 54);
+    }
+
+    /** A quiet second button: dark, lighter under the cursor. */
+    private void renderPill(GuiGraphics graphics, Font font, String id, String label, int x, int y, int width,
+                            int mouseX, int mouseY) {
+        boolean hovered = Theme.hovered(mouseX, mouseY, x, y, width, 20);
+        int inset = Anim.pressInset(id, 1);
+        Theme.rounded(graphics, x + inset, y + inset, width - 2 * inset, 20 - 2 * inset, 10,
+                Anim.mix(Theme.ELEVATED, Theme.SURFACE_HOVER, Anim.hover(id, hovered)));
+        String fitted = Theme.fit(font, label, width - 12);
+        Platform.drawString(graphics, font, fitted, x + (width - font.width(fitted)) / 2, y + 6, Theme.TEXT, false);
+    }
+
+    /**
+     * In local mode everything that lists songs has nothing to list, so those pages all show what is
+     * playing. The settings and the listening party stay reachable.
+     */
+    private boolean showsLocalPage() {
+        return ClientState.session().localMode() && view != View.SETTINGS && view != View.PARTY;
+    }
+
+    private void renderLocalPage(GuiGraphics graphics, Font font, int innerWidth, int mouseX, int mouseY) {
+        int middle = contentX + contentWidth / 2;
+        int centerY = contentY + contentHeight / 2;
+        Track track = ClientState.session().playback().track();
+        centered(graphics, font, Lang.plain("gui.local_mode_title"), middle, contentY + 14, Theme.GREEN);
+        if (track.isEmpty()) {
+            Icons.logo(graphics, middle, centerY - 42, 22);
+            centered(graphics, font, Theme.fit(font, Lang.plain("gui.local_mode_waiting"), innerWidth), middle,
+                    centerY - 6, Theme.TEXT);
+            if (!ClientState.session().localAppRunning()) {
+                renderPill(graphics, font, "local.open", Lang.plain("gui.local_mode_open"), localButtonX(),
+                        centerY + 14, LOCAL_BUTTON_WIDTH, mouseX, mouseY);
+            }
+        } else {
+            int artSize = 96;
+            int artX = middle - artSize / 2;
+            int artY = centerY - 76;
+            Theme.rounded(graphics, artX, artY, artSize, artSize, 6, Theme.ELEVATED);
+            Object art = ClientState.artwork().get(track.artworkUrl(), artSize);
+            if (art != null) {
+                Platform.drawTexture(graphics, art, artX, artY, artSize, artSize);
+                Theme.roundedMask(graphics, artX, artY, artSize, artSize, 6, Theme.SURFACE);
+            }
+            centered(graphics, font, Theme.fit(font, track.title(), innerWidth), middle, centerY + 30, Theme.TEXT);
+            centered(graphics, font, Theme.fit(font, track.artist(), innerWidth), middle, centerY + 44,
+                    Theme.TEXT_MUTED);
+        }
+        centered(graphics, font, Theme.fit(font, Lang.plain("gui.local_mode_hint"), innerWidth), middle,
+                centerY + 64, Theme.TEXT_DIM);
+        renderPill(graphics, font, "local.leave", Lang.plain("gui.local_mode_leave"), localButtonX(), centerY + 80,
+                LOCAL_BUTTON_WIDTH, mouseX, mouseY);
+    }
+
+    private void clickLocalPage(double mouseX, double mouseY) {
+        int centerY = contentY + contentHeight / 2;
+        if (Theme.hovered((int) mouseX, (int) mouseY, localButtonX(), centerY + 80, LOCAL_BUTTON_WIDTH, 20)) {
+            Anim.click("local.leave");
+            ClientState.session().setLocalMode(false);
+            // A login from before is picked up again, so leaving does not mean logging in anew.
+            if (!ClientState.session().connected()) {
+                ClientState.session().resumeSavedSession();
+            }
+            markViewChanged();
+        } else if (ClientState.session().playback().track().isEmpty() && !ClientState.session().localAppRunning()
+                && Theme.hovered((int) mouseX, (int) mouseY, localButtonX(), centerY + 14, LOCAL_BUTTON_WIDTH, 20)) {
+            Anim.click("local.open");
+            Thread launcher = new Thread(() -> SpotifyLauncher.launch(false), "SpotifyControl-Launch");
+            launcher.setDaemon(true);
+            launcher.start();
+        }
+    }
+
+    private static void centered(GuiGraphics graphics, Font font, String text, int middle, int y, int color) {
+        Platform.drawString(graphics, font, text, middle - font.width(text) / 2, y, color, false);
     }
 
     private void renderConnectPrompt(GuiGraphics graphics, Font font, int innerX, int innerWidth,
@@ -663,12 +757,18 @@ public class SpotifyOverlay {
         Platform.drawString(graphics, font, label, buttonX + (buttonWidth - font.width(label)) / 2,
                 centerY + 34 + Anim.pressInset("prompt.connect", 1), Theme.BLACK, false);
 
+        int settingsTop = settingsLinkTop(centerY);
+        if (SpotifySession.localModeSupported()) {
+            renderPill(graphics, font, "prompt.local", Lang.plain("gui.local_mode_button"), localButtonX(),
+                    centerY + 54, LOCAL_BUTTON_WIDTH, mouseX, mouseY);
+        }
+
         String settingsHint = Lang.plain("gui.settings");
         int hintWidth = font.width(settingsHint);
         int hintX = contentX + (contentWidth - hintWidth) / 2;
-        boolean hintHovered = Theme.hovered(mouseX, mouseY, hintX - 6, centerY + 54, hintWidth + 12, 14);
+        boolean hintHovered = Theme.hovered(mouseX, mouseY, hintX - 6, settingsTop, hintWidth + 12, 14);
         float hintFade = Anim.hover("prompt.settings", hintHovered);
-        Platform.drawString(graphics, font, settingsHint, hintX, centerY + 58,
+        Platform.drawString(graphics, font, settingsHint, hintX, settingsTop + 4,
                 Theme.mix(Theme.TEXT_DIM, Theme.TEXT, hintFade), false);
         if (hintFade > 0.01f) {
             // The rule grows in from nothing rather than switching on, but with animations off the
@@ -676,7 +776,7 @@ public class SpotifyOverlay {
             // The press lives on the rule alone: this composition is a word, and a word that is
             // redrawn a fraction smaller comes back soft.
             int hintInset = Anim.pressInset("prompt.settings", 1);
-            graphics.fill(hintX + hintInset, centerY + 67, hintX + hintWidth - hintInset, centerY + 68,
+            graphics.fill(hintX + hintInset, settingsTop + 13, hintX + hintWidth - hintInset, settingsTop + 14,
                     Theme.alpha(Theme.TEXT, hintFade));
         }
     }
@@ -1126,6 +1226,10 @@ public class SpotifyOverlay {
                 this::navigate, this::openLiked, this::openDetail)) {
             return true;
         }
+        if (showsLocalPage()) {
+            clickLocalPage(mouseX, mouseY);
+            return true;
+        }
         // Same condition as renderContent: whatever the notice covers must not be clickable,
         // while the connect button and the settings link on the notice itself stay live.
         if (showsConnectPrompt() && view != View.SETTINGS && view != View.PARTY) {
@@ -1141,10 +1245,17 @@ public class SpotifyOverlay {
                 }
                 return true;
             }
+            if (SpotifySession.localModeSupported() && Theme.hovered((int) mouseX, (int) mouseY, localButtonX(),
+                    centerY + 54, LOCAL_BUTTON_WIDTH, 20)) {
+                Anim.click("prompt.local");
+                ClientState.session().setLocalMode(true);
+                markViewChanged();
+                return true;
+            }
             String settingsHint = Lang.plain("gui.settings");
             int hintWidth = font.width(settingsHint);
             int hintX = contentX + (contentWidth - hintWidth) / 2;
-            if (Theme.hovered((int) mouseX, (int) mouseY, hintX - 6, centerY + 54, hintWidth + 12, 14)) {
+            if (Theme.hovered((int) mouseX, (int) mouseY, hintX - 6, settingsLinkTop(centerY), hintWidth + 12, 14)) {
                 Anim.click("prompt.settings");
                 navigate(View.SETTINGS);
                 return true;

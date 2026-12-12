@@ -33,6 +33,8 @@ public class SpotifySession {
     private final TokenStore tokens = TokenStore.load();
     private final SpotifyAuth auth = new SpotifyAuth(tokens);
     private final SpotifyApi api = new SpotifyApi(tokens, auth);
+    private final LocalSpotify local = new LocalSpotify();
+    private long localSeenNanos;
 
     private final List<MediaItem> playlists = new CopyOnWriteArrayList<>();
     private volatile List<Device> devices = List.of();
@@ -93,6 +95,81 @@ public class SpotifySession {
 
     public boolean connected() {
         return connected;
+    }
+
+    public static boolean localModeSupported() {
+        return LocalSpotify.supported();
+    }
+
+    /** Whether the mod is steering the Spotify app on this PC instead of using the Web API. */
+    public boolean localMode() {
+        return ConfigManager.client().localMode && LocalSpotify.supported();
+    }
+
+    /** Whether local mode found a running Spotify app. */
+    public boolean localAppRunning() {
+        return local.snapshot().running();
+    }
+
+    public void setLocalMode(boolean on) {
+        ConfigManager.client().localMode = on;
+        ConfigManager.saveClient();
+        playback = PlaybackState.IDLE;
+        status = "";
+        localSeenNanos = 0L;
+        forcePollsLeft.set(0);
+        if (on) {
+            local.start();
+        } else {
+            local.stop();
+            lastPollNanos = 0L;
+        }
+    }
+
+    public void seek(long millis) {
+        if (localMode()) {
+            local.send("seek " + millis);
+            playback = playback.withProgress(millis);
+            return;
+        }
+        runThenPoll(() -> api.seek(millis));
+    }
+
+    public void setShuffle(boolean on) {
+        if (localMode()) {
+            local.send("shuffle " + on);
+            return;
+        }
+        runThenPoll(() -> api.shuffle(on));
+    }
+
+    public void setRepeat(String mode) {
+        if (localMode()) {
+            local.send("repeat " + mode);
+            return;
+        }
+        runThenPoll(() -> api.repeat(mode));
+    }
+
+    /** Takes over what the local app reported last and counts the position on in between. */
+    private void tickLocal() {
+        local.start();
+        long now = System.nanoTime();
+        LocalSpotify.Snapshot latest = local.snapshot();
+        if (latest.arrivedNanos() != localSeenNanos) {
+            localSeenNanos = latest.arrivedNanos();
+            playback = latest.state();
+            lastProgressSyncNanos = latest.arrivedNanos();
+        }
+        if (playback.playing()) {
+            long elapsed = (now - lastProgressSyncNanos) / 1_000_000L;
+            if (elapsed > 0) {
+                lastProgressSyncNanos = now;
+                long advanced = playback.progressMs() + elapsed;
+                long length = playback.track().durationMs();
+                playback = playback.withProgress(length > 0L ? Math.min(length, advanced) : advanced);
+            }
+        }
     }
 
     /** True while a different app is configured than the saved tokens were issued for. */
@@ -167,6 +244,10 @@ public class SpotifySession {
     }
 
     public void login() {
+        // Logging in is choosing the Web API again.
+        if (ConfigManager.client().localMode) {
+            setLocalMode(false);
+        }
         // Guard on the raw flag: connecting() also reports false while rate limited, which would
         // let repeated clicks start a second authorization on top of the first.
         if (connecting) {
@@ -239,6 +320,9 @@ public class SpotifySession {
     }
 
     public void refreshLibrary() {
+        if (localMode()) {
+            return;
+        }
         worker.execute(() -> {
             List<MediaItem> loaded = api.playlists();
             playlists.clear();
@@ -270,6 +354,10 @@ public class SpotifySession {
     }
 
     public void tick() {
+        if (localMode()) {
+            tickLocal();
+            return;
+        }
         if (!connected) {
             return;
         }
@@ -298,6 +386,12 @@ public class SpotifySession {
 
     /** Pauses only when something is actually playing, so no pointless command goes out. */
     public void pauseIfPlaying() {
+        if (localMode()) {
+            if (playback.playing()) {
+                local.send("pause");
+            }
+            return;
+        }
         if (!connected() || !playback.playing()) {
             return;
         }
@@ -306,7 +400,7 @@ public class SpotifySession {
 
     /** Returns whether a request was actually started, so a dropped call is not counted. */
     public boolean pollNow() {
-        if (!pollInFlight.compareAndSet(false, true)) {
+        if (localMode() || !pollInFlight.compareAndSet(false, true)) {
             return false;
         }
         try {
@@ -390,6 +484,9 @@ public class SpotifySession {
     }
 
     public void loadQueue(Consumer<List<Track>> callback) {
+        if (localMode()) {
+            return;
+        }
         run(() -> callback.accept(new ArrayList<>(api.playbackQueue())));
     }
 
@@ -422,6 +519,9 @@ public class SpotifySession {
     }
 
     public void toggleLiked(Track track) {
+        if (localMode()) {
+            return;
+        }
         if (track.id().isEmpty()) {
             return;
         }
@@ -456,6 +556,9 @@ public class SpotifySession {
       * here would delay playback commands behind hundreds of requests.
       */
     public void refreshLikedStatus(List<Track> tracks) {
+        if (localMode()) {
+            return;
+        }
         if (tracks.isEmpty()) {
             return;
         }
@@ -502,6 +605,9 @@ public class SpotifySession {
       * {@link TrackPage#rawCount()} rather than by the number of usable tracks.
       */
     public void loadTrackPage(MediaItem item, int offset, Consumer<TrackPage> callback) {
+        if (localMode()) {
+            return;
+        }
         run(() -> {
             TrackPage page = switch (item.kind()) {
                 case PLAYLIST -> api.playlistTrackPage(item.id(), offset);
@@ -517,6 +623,9 @@ public class SpotifySession {
     }
 
     public void loadLikedPage(int offset, Consumer<TrackPage> callback) {
+        if (localMode()) {
+            return;
+        }
         run(() -> {
             TrackPage page = api.likedTrackPage(offset);
             reportIfPageFailed(page);
@@ -546,14 +655,23 @@ public class SpotifySession {
     }
 
     public void loadRecent(Consumer<List<Track>> callback) {
+        if (localMode()) {
+            return;
+        }
         run(() -> callback.accept(new ArrayList<>(api.recentlyPlayed())));
     }
 
     public void loadTop(Consumer<List<Track>> callback) {
+        if (localMode()) {
+            return;
+        }
         run(() -> callback.accept(new ArrayList<>(api.topTracks())));
     }
 
     public void search(String query, Consumer<SearchResults> callback) {
+        if (localMode()) {
+            return;
+        }
         run(() -> {
             SearchResults results = api.search(query);
             if (results.isEmpty() && !api.lastError().isEmpty()) {
@@ -565,6 +683,10 @@ public class SpotifySession {
     }
 
     public void togglePlayback() {
+        if (localMode()) {
+            local.send("toggle");
+            return;
+        }
         PlaybackState current = playback;
         if (current.playing()) {
             runThenPoll(api::pause);
@@ -606,6 +728,9 @@ public class SpotifySession {
     }
 
     public void withDevice(DeviceAction action) {
+        if (localMode()) {
+            return;
+        }
         if (!deviceBusy.compareAndSet(false, true)) {
             queuedAction.set(action);
             return;
@@ -852,10 +977,18 @@ public class SpotifySession {
     }
 
     public void nextTrack() {
+        if (localMode()) {
+            local.send("next");
+            return;
+        }
         runThenPoll(api::next);
     }
 
     public void previousTrack() {
+        if (localMode()) {
+            local.send("previous");
+            return;
+        }
         runThenPoll(api::previous);
     }
 
@@ -869,6 +1002,7 @@ public class SpotifySession {
 
     public void shutdown() {
         auth.stopCallbackServer();
+        local.stop();
         worker.shutdownNow();
     }
 }

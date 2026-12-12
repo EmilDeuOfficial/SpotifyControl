@@ -42,6 +42,11 @@ public class PartyPanel {
     private int modeSwitchX;
     private int modeSwitchY;
     private int modeSwitchWidth;
+    /** How tall the two mode cards were drawn last, which is where a click on them is looked for. */
+    private int modeCardHeight = CARD_HEIGHT;
+
+    private static final String SYNC_DESCRIPTION = "Everyone plays the same track on their own Spotify account.";
+    private static final String BROADCAST_DESCRIPTION = "Your desktop audio is streamed through Simple Voice Chat.";
 
     public void render(GuiGraphics graphics, int x, int y, int width, int height, int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
@@ -56,11 +61,12 @@ public class PartyPanel {
         Platform.drawString(graphics, font, Lang.plain("gui.party"), x, y, Theme.TEXT, false);
 
         if (!party.inParty()) {
+            modeCardHeight = modeCardHeight(font, Math.min(220, (width - 12) / 2), settings);
             renderModeCards(graphics, font, x, y + 18, width, mouseX, mouseY, settings);
-            renderPrimaryButton(graphics, font, "party.start", x, y + 18 + CARD_HEIGHT + 12, 150,
+            renderPrimaryButton(graphics, font, "party.start", x, y + 18 + modeCardHeight + 12, 150,
                     Lang.plain("gui.party_start"), mouseX, mouseY, settings.partiesAllowed());
             // The start button ends 24 px below its own top, the caption has to clear that.
-            rosterY = y + 18 + CARD_HEIGHT + 58;
+            rosterY = y + 18 + modeCardHeight + 58;
             Platform.drawString(graphics, font, Lang.plain("gui.party_listeners", "count", 0), x, rosterY - 14,
                     Theme.TEXT_MUTED, false);
             renderRoster(graphics, font, x, rosterY, width, y + height - rosterY, mouseX, mouseY, "Join");
@@ -109,16 +115,30 @@ public class PartyPanel {
         int cardWidth = Math.min(220, (width - 12) / 2);
         drawModeCard(graphics, font, 0, x, y, cardWidth, mouseX, mouseY, "SYNC",
                 Lang.plain("gui.party_mode_sync"),
-                "Everyone plays the same track on their own Spotify account.", true);
+                SYNC_DESCRIPTION, true);
         drawModeCard(graphics, font, 1, x + cardWidth + 12, y, cardWidth, mouseX, mouseY, "BROADCAST",
                 Lang.plain("gui.party_mode_broadcast"),
-                "Your desktop audio is streamed through Simple Voice Chat.", settings.broadcastAllowed());
+                BROADCAST_DESCRIPTION, settings.broadcastAllowed());
+    }
+
+    /**
+     * Tall enough for the longer description and, when broadcasting is not allowed, the whole of the
+     * warning under it. Both cards get the same height so they stay a pair.
+     */
+    private int modeCardHeight(Font font, int cardWidth, ServerSettingsPayload settings) {
+        int textWidth = cardWidth - 24;
+        int sync = 28 + Math.min(3, wrap(font, SYNC_DESCRIPTION, textWidth).size()) * 10 + 8;
+        int broadcast = 28 + Math.min(3, wrap(font, BROADCAST_DESCRIPTION, textWidth).size()) * 10 + 8;
+        if (!settings.broadcastAllowed()) {
+            broadcast += 2 + wrap(font, Lang.plain("party.broadcast_disabled"), textWidth).size() * 10;
+        }
+        return Math.max(CARD_HEIGHT, Math.max(sync, broadcast));
     }
 
     private void drawModeCard(GuiGraphics graphics, Font font, int index, int x, int y, int width, int mouseX,
                               int mouseY, String mode, String title, String description, boolean enabled) {
         boolean selected = selectedMode.equals(mode);
-        boolean hovered = enabled && Theme.hovered(mouseX, mouseY, x, y, width, CARD_HEIGHT);
+        boolean hovered = enabled && Theme.hovered(mouseX, mouseY, x, y, width, modeCardHeight);
         float lift = Anim.hover("party.card:" + index, hovered);
         float chosen = Anim.to("party.card.on:" + index, selected ? 1.0f : 0.0f, Anim.FAST);
         // Both colours below reach a rounded rectangle, whose corners are rasterized once per exact
@@ -129,10 +149,10 @@ public class PartyPanel {
         if (chosen > 0.0f) {
             // The ring is faded in over the card rather than switched on, so picking the other mode
             // hands the outline across instead of moving it in one frame.
-            Theme.roundedBorder(graphics, x + inset, y + inset, width - 2 * inset, CARD_HEIGHT - 2 * inset, 6,
+            Theme.roundedBorder(graphics, x + inset, y + inset, width - 2 * inset, modeCardHeight - 2 * inset, 6,
                     Anim.fade(Theme.GREEN, chosen), background);
         } else {
-            Theme.rounded(graphics, x + inset, y + inset, width - 2 * inset, CARD_HEIGHT - 2 * inset, 6, background);
+            Theme.rounded(graphics, x + inset, y + inset, width - 2 * inset, modeCardHeight - 2 * inset, 6, background);
         }
         int titleColor = enabled ? Theme.TEXT : Theme.TEXT_DIM;
         Platform.drawString(graphics, font, title, x + 12, y + 12 + drop, titleColor, false);
@@ -142,8 +162,11 @@ public class PartyPanel {
                     enabled ? Theme.TEXT_MUTED : Theme.TEXT_DIM, false);
         }
         if (!enabled) {
-            Platform.drawString(graphics, font, Lang.plain("party.broadcast_disabled"), x + 12, y + CARD_HEIGHT - 14,
-                    Theme.RED, false);
+            List<String> warning = wrap(font, Lang.plain("party.broadcast_disabled"), width - 24);
+            for (int i = 0; i < warning.size(); i++) {
+                Platform.drawString(graphics, font, warning.get(i), x + 12,
+                        y + modeCardHeight - 4 - (warning.size() - i) * 10, Theme.RED, false);
+            }
         }
     }
 
@@ -254,18 +277,18 @@ public class PartyPanel {
         if (!party.inParty()) {
             int cardWidth = Math.min(220, (panelWidth - 12) / 2);
             int cardY = panelY + 18;
-            if (Theme.hovered(mx, my, panelX, cardY, cardWidth, CARD_HEIGHT)) {
+            if (Theme.hovered(mx, my, panelX, cardY, cardWidth, modeCardHeight)) {
                 Anim.click("party.card:0");
                 selectedMode = "SYNC";
                 return true;
             }
-            if (Theme.hovered(mx, my, panelX + cardWidth + 12, cardY, cardWidth, CARD_HEIGHT)
+            if (Theme.hovered(mx, my, panelX + cardWidth + 12, cardY, cardWidth, modeCardHeight)
                     && settings.broadcastAllowed()) {
                 Anim.click("party.card:1");
                 selectedMode = "BROADCAST";
                 return true;
             }
-            if (Theme.hovered(mx, my, panelX, cardY + CARD_HEIGHT + 12, 150, 24) && settings.partiesAllowed()) {
+            if (Theme.hovered(mx, my, panelX, cardY + modeCardHeight + 12, 150, 24) && settings.partiesAllowed()) {
                 Anim.click("party.start");
                 ClientState.startParty(selectedMode);
                 return true;

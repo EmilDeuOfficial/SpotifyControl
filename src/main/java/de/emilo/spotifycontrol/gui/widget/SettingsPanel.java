@@ -177,6 +177,10 @@ public class SettingsPanel {
                     }
                 }));
         rows.add(new InfoRow("Plan", SettingsPanel::planLabel));
+        if (SpotifySession.localModeSupported()) {
+            rows.add(new ToggleRow("Local mode (no Premium)", () -> ConfigManager.client().localMode,
+                    value -> ClientState.session().setLocalMode(value)));
+        }
         rows.add(new CopyRow("Redirect URI", () -> SpotifyAuth.redirectUri(ConfigManager.client().callbackPort)));
         rows.add(new CopyRow("Developer dashboard", () -> DASHBOARD_URL));
         rows.add(new ActionRow("Open in browser", () -> Lang.plain("gui.open"),
