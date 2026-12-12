@@ -37,6 +37,13 @@ public final class Platform {
     }
 
     public static String generation() {
+        // From 26.1 on Minecraft is versioned by year and has a jar of its own with one implementation.
+        boolean yearVersion = FabricLoader.getInstance().getModContainer("minecraft")
+                .map(container -> !container.getMetadata().getVersion().getFriendlyString().startsWith("1."))
+                .orElse(false);
+        if (yearVersion) {
+            return "g";
+        }
         int patch = minecraftPatch();
         if (patch <= 1) {
             return "a";

@@ -21,7 +21,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -50,8 +49,7 @@ public final class PlatformImpl implements PlatformApi {
     @Override
     public Object registerTexture(String path, NativeImage image) {
         ResourceLocation location = id(path);
-        Minecraft.getInstance().getTextureManager().register(location,
-                new DynamicTexture(() -> "spotifycontrol/" + path, image));
+        ClientOnly.register(location, path, image);
         return location;
     }
 
@@ -182,12 +180,12 @@ public final class PlatformImpl implements PlatformApi {
 
     @Override
     public void openOverlay() {
-        Minecraft.getInstance().setScreen(new OverlayScreen());
+        ClientOnly.openOverlay();
     }
 
     @Override
     public Screen settingsScreen(Screen parent) {
-        return new OverlayScreen(parent, View.SETTINGS);
+        return ClientOnly.settingsScreen(parent);
     }
 
     @Override

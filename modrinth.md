@@ -295,7 +295,7 @@ Client side, `config/spotifycontrol/client.json`:
 | `lyricsColor` | Colour of the words, apart from the theme: `THEME`, `WHITE`, `GOLD`, `ROSE`, `SKY`, `MINT`, the gradients `LAVA`, `OCEAN`, `SUNSET`, `CANDY`, `AURORA` and `RAINBOW`, or `CUSTOM` and `CUSTOM_GRADIENT`, which are made from the two colours below |
 | `lyricsCustom1Hue` / `lyricsCustom1Saturation` / `lyricsCustom1Brightness` | The first custom colour, hue in degrees, saturation and brightness in percent. Picked with the colour field in the settings |
 | `lyricsCustom2Hue` / `lyricsCustom2Saturation` / `lyricsCustom2Brightness` | The second colour, the end of `CUSTOM_GRADIENT` |
-| `lyricsSeeThrough` | Draw the words over the picture, so nothing in the world is in front of them, the way they show through blocks. They are turned towards you and keep their place in the world; on 1.21.9 and newer it is rebuilt from your view, so it can drift a little while you walk |
+| `lyricsSeeThrough` | Draw the words over the picture, so nothing in the world is in front of them, the way they show through blocks. They are turned towards you and keep their place in the world; on 1.21.9 to 1.21.11 it is rebuilt from your view, so it can drift a little while you walk |
 | `lyricsOffsetMillis` | Moves all lyrics earlier (positive) or later (negative), in milliseconds |
 | `lyricsTrackOffsets` | Song to milliseconds, set with Ctrl + Left and Ctrl + Right while the song plays. Added to `lyricsOffsetMillis` |
 | `showLyricsButton` | Show the lyrics button next to the queue button |
@@ -369,22 +369,26 @@ the mod carries one implementation per generation and picks the right one when i
 | 1.21.11 | `platform.impl.f` | `ResourceLocation` renamed to `Identifier`, `Util` moved, permission sets |
 
 Each implementation is two classes. Everything else, roughly 60 classes, is shared and compiles to
-byte-identical code on every generation. The release is a single file, `SpotifyControl_1.2_1.21.x_BETA.jar`.
+byte-identical code on every generation. The 1.21 line is one file, `SpotifyControl_1.2_1.21.x_BETA.jar`.
+
+The 26.x releases have a jar of their own, `SpotifyControl_1.2_26.x_BETA.jar`, because from 26.1 on
+Minecraft ships unobfuscated and needs Java 25. It carries one variant each for 26.1.x, 26.2, 26.3 and
+26.4 inside it, and Fabric Loader picks the one that fits the game.
 
 ### Requirements
 
 | | |
 |---|---|
-| Minecraft | 1.21 to 1.21.11, one universal jar |
+| Minecraft | 1.21 to 1.21.11 (the `1.21.x` jar), 26.1 to 26.4 (the `26.x` jar) |
 | Fabric Loader | 0.16+ |
 | Fabric API | Latest for your Minecraft version |
-| Java | 21+ |
+| Java | 21+ for 1.21.x, 25+ for 26.x |
 | Simple Voice Chat | 2.5+, optional, only for BROADCAST mode |
 | Mod Menu | Optional, adds a Configure button |
 | Spotify | Premium to create the app and to control playback |
 
-Drop `SpotifyControl_1.2_1.21.x_BETA.jar` into `mods/` together with Fabric API. It covers every
-Minecraft version from 1.21 to 1.21.11. For listening parties the mod has to be on the server as
+Drop one jar into `mods/` together with Fabric API: `SpotifyControl_1.2_1.21.x_BETA.jar` for
+Minecraft 1.21 to 1.21.11, or `SpotifyControl_1.2_26.x_BETA.jar` for Minecraft 26.1 to 26.4. For listening parties the mod has to be on the server as
 well, and BROADCAST mode needs Simple Voice Chat on both sides. Forge, NeoForge and Quilt are not
 supported.
 
